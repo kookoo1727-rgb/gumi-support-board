@@ -1,0 +1,4 @@
+{"fetched_at":"예시 데이터","source":"예시 데이터 — collector.py를 실행하면 실제 공고로 바뀝니다","sample":true,"items":[
+{"raw":{"id":"S1","title":"[예시] 소상공인 온라인 판로 지원","url":"#","agency":"예시 기관","runner":"","field":"판로","target":"소상공인","period":"2026-12-01 ~ 2026-12-31","summary":""},"region":"전국","end":"2026-12-31"},
+{"raw":{"id":"S2","title":"[예시] 구미시 상권 활성화 지원","url":"#","agency":"구미시","runner":"","field":"경영","target":"구미 소재 소상공인","period":"2026-12-05 ~ 2026-12-15","summary":""},"region":"구미","end":"2026-12-15"},
+{"raw":{"id":"S3","title":"[예시] 경북 소공인 스마트화 지원","url":"#","agency":"경상북도","runner":"","field":"기술","target":"소공인","period":"2026-11-01 ~ 2026-12-09","summary":""},"region":"경북","end":"2026-12-09"}]}

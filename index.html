@@ -1,0 +1,49 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>구미 지원사업 공고판</title>
+<style>
+:root{--bg:#f2f5f4;--ink:#14262b;--mute:#5a6b6f;--line:#cfdad8;--teal:#0f6b6b;--warn:#a8650b;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#10191b;--ink:#e6eeee;--mute:#9bacae;--line:#2a3b3e;--teal:#5fc4c0;--warn:#e6a84a;--card:#172326}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,"Noto Sans KR",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.6rem;margin:8px 0 4px;letter-spacing:-.02em}.sub{color:var(--mute);margin:0 0 16px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+input,select{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px}
+input{flex:1 1 200px}
+a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.item{display:block;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--teal);border-radius:6px;padding:12px 14px;margin:10px 0;color:inherit;text-decoration:none}
+.item.soon{border-left-color:var(--warn)}.item.done{opacity:.55;border-left-color:var(--line)}
+.top{display:flex;justify-content:space-between;gap:12px;font-size:.88rem;color:var(--mute)}
+.d{font-weight:700;color:var(--teal)}.soon .d{color:var(--warn)}
+.t{font-weight:600;margin:4px 0}.m{font-size:.88rem;color:var(--mute)}
+.note{font-size:.85rem;color:var(--mute);margin-top:24px;border-top:1px solid var(--line);padding-top:12px}
+.sample{background:var(--warn);color:#fff;padding:8px 12px;border-radius:6px;font-size:.9rem}
+</style></head><body><main>
+<h1>구미 지원사업 공고판</h1>
+<p class="sub">마감이 가까운 순서로, 구미·경북·전국 공고를 한곳에서 확인하세요.</p>
+<div id="sample" class="sample" hidden>지금 보이는 건 예시 데이터입니다. 수집기를 실행하면 실제 공고로 바뀝니다.</div>
+<div class="bar" role="search">
+<input id="q" type="search" placeholder="사업명·기관·대상 검색" aria-label="검색">
+<select id="r" aria-label="지역"><option value="">전체 지역</option><option>구미</option><option>경북</option><option>전국</option></select>
+<select id="s" aria-label="상태"><option value="open">접수 중</option><option value="all">마감 포함</option></select></div>
+<div id="list" aria-live="polite"></div>
+<p class="note" id="note"></p></main>
+<script>
+let D={items:[]};const $=id=>document.getElementById(id);
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const dd=e=>e?Math.round((new Date(e+"T00:00:00")-today())/864e5):null;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function render(){
+ const q=$("q").value.trim().toLowerCase(),r=$("r").value,all=$("s").value==="all";
+ const rows=D.items.map(i=>({...i,d:dd(i.end)})).filter(i=>(all||i.d===null||i.d>=0)
+  &&(!r||i.region===r)&&(!q||Object.values(i.raw).join(" ").toLowerCase().includes(q)))
+  .sort((a,b)=>(a.d===null)-(b.d===null)||(a.d<0)-(b.d<0)||a.d-b.d);
+ $("list").innerHTML=rows.length?rows.map(i=>{const x=i.raw,c=i.d!==null&&i.d<0?"done":i.d!==null&&i.d<=7?"soon":"";
+  const lab=i.d===null?"기간 확인":i.d<0?"마감":i.d===0?"오늘 마감":"D-"+i.d;
+  return `<a class="item ${c}" href="${esc(x.url||"#")}" target="_blank" rel="noopener"><div class="top"><span>${esc(i.region)} · ${esc(x.agency||x.runner)}</span><span class="d">${lab}</span></div><div class="t">${esc(x.title)}</div><div class="m">${esc(x.period)}${x.target?" · 대상 "+esc(x.target):""}</div></a>`}).join(""):"<p>조건에 맞는 공고가 없습니다. 검색어나 지역을 바꿔 보세요.</p>";
+}
+fetch("data.json").then(r=>r.json()).then(d=>{D=d;$("sample").hidden=!d.sample;
+ $("note").textContent=`출처: ${d.source} · 최종 수집 ${d.fetched_at}. 공고 내용은 원문 그대로이며, 신청 전 반드시 공고 원문을 확인하세요.`;render()})
+ .catch(()=>{$("list").innerHTML="<p>공고 데이터를 불러오지 못했습니다. 잠시 후 다시 열어 주세요.</p>"});
+["q","r","s"].forEach(i=>$(i).addEventListener("input",render));
+</script></body></html>

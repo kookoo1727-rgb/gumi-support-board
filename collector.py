@@ -1,0 +1,78 @@
+"""지원사업 공고 수집기 — 기업마당(중소벤처기업부) API -> data.json
+환경변수: API_KEY(필수), API_URL(필수 확인), KEY_PARAM(기본 serviceKey)
+공고 원문 필드는 변경하지 않고 'raw'에 그대로 저장합니다(출처표시+변경금지).
+지역/마감일 등 파생값은 raw와 분리해 둡니다."""
+import json, os, re, sys, urllib.parse, urllib.request
+from datetime import datetime, timezone, timedelta
+
+KST = timezone(timedelta(hours=9))
+# 응답 필드명은 공식 명세로 확인 필요 -> 후보를 순서대로 찾는다
+FIELDS = {
+    "id":     ["pblancId", "pblancSn", "id"],
+    "title":  ["pblancNm", "title"],
+    "url":    ["pblancUrl", "url", "link"],
+    "agency": ["jrsdInsttNm", "소관명", "pblancJrsdInsttNm"],
+    "runner": ["excInsttNm", "수행기관명", "bsnsExcInsttNm"],
+    "field":  ["pldirSportRealmLclasCodeNm", "분야", "searchLclasNm"],
+    "target": ["trgetNm", "지원대상"],
+    "period": ["reqstBeginEndDe", "신청기간"],
+    "summary":["bsnsSumryCn", "사업개요내용"],
+}
+
+def pick(item, keys):
+    for k in keys:
+        if item.get(k):
+            return str(item[k]).strip()
+    return ""
+
+def find_items(data):
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
+        for v in data.values():
+            r = find_items(v)
+            if r and isinstance(r[0], dict):
+                return r
+    return []
+
+def parse_end(period):
+    ds = re.findall(r"(\d{4})[-.]?(\d{2})[-.]?(\d{2})", period)
+    return "-".join(ds[-1]) if ds else ""
+
+def region(text):
+    if "구미" in text: return "구미"
+    if re.search(r"경북|경상북도", text): return "경북"
+    return "전국"
+
+def normalize(item):
+    raw = {k: pick(item, v) for k, v in FIELDS.items()}
+    blob = " ".join([raw["title"], raw["agency"], raw["runner"], raw["target"]])
+    return {"raw": raw, "region": region(blob), "end": parse_end(raw["period"])}
+
+def fetch(url, key, key_param, pages=3, per=100):
+    out = []
+    for p in range(1, pages + 1):
+        q = urllib.parse.urlencode({key_param: key, "dataType": "json", "pageNo": p, "numOfRows": per})
+        with urllib.request.urlopen(f"{url}?{q}", timeout=30) as r:
+            items = find_items(json.load(r))
+        out += items
+        if len(items) < per: break
+    return out
+
+def main():
+    key, url = os.environ.get("API_KEY"), os.environ.get("API_URL")
+    if not key or not url:
+        sys.exit("API_KEY와 API_URL 환경변수를 설정하세요 (README 참고).")
+    items = [normalize(i) for i in fetch(url, key, os.environ.get("KEY_PARAM", "serviceKey"))]
+    seen, uniq = set(), []
+    for it in items:
+        k = it["raw"]["id"] or it["raw"]["url"] or it["raw"]["title"]
+        if k and k not in seen:
+            seen.add(k); uniq.append(it)
+    json.dump({"fetched_at": datetime.now(KST).isoformat(timespec="minutes"),
+               "source": "중소벤처기업부 기업마당 · 공공데이터포털", "items": uniq},
+              open("data.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print(f"{len(uniq)}건 저장")
+
+if __name__ == "__main__":
+    main()
