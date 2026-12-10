@@ -2,7 +2,7 @@
 환경변수: API_KEY(필수), API_URL(필수 확인), KEY_PARAM(기본 serviceKey)
 공고 원문 필드는 변경하지 않고 'raw'에 그대로 저장합니다(출처표시+변경금지).
 지역/마감일 등 파생값은 raw와 분리해 둡니다."""
-import json, os, re, sys, urllib.error, urllib.parse, urllib.request
+import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone, timedelta
 
 KST = timezone(timedelta(hours=9))
@@ -65,12 +65,20 @@ def fetch(url, key, key_param, pages=10, per=100):
         # 명세와 다르면 EXTRA_PARAMS="resultType=json&numOfRows=50" 처럼 덮어쓰기
         params.update(urllib.parse.parse_qsl(os.environ.get("EXTRA_PARAMS", "")))
         q = urllib.parse.urlencode(params)
-        try:
-            with urllib.request.urlopen(f"{url}?{q}", timeout=30) as r:
-                items = find_items(json.load(r))
-        except urllib.error.HTTPError as e:
-            body = e.read().decode("utf-8", "replace")[:300]  # 인증키는 포함되지 않음
-            sys.exit(f"API 오류 HTTP {e.code}: {body}")
+        items = None
+        for attempt in range(1, 5):  # 일시적 네트워크 오류는 최대 4번 재시도
+            try:
+                with urllib.request.urlopen(f"{url}?{q}", timeout=60) as r:
+                    items = find_items(json.load(r))
+                break
+            except urllib.error.HTTPError as e:
+                body = e.read().decode("utf-8", "replace")[:300]  # 인증키는 포함되지 않음
+                if e.code < 500 or attempt == 4:
+                    sys.exit(f"API 오류 HTTP {e.code}: {body}")
+            except (urllib.error.URLError, TimeoutError, OSError) as e:
+                if attempt == 4:
+                    sys.exit(f"네트워크 오류(4회 시도 후 포기): {e}")
+            time.sleep(5 * attempt)
         out += items
         if len(items) < per: break
     return out
