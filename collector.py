@@ -52,7 +52,10 @@ def normalize(item):
 def fetch(url, key, key_param, pages=3, per=100):
     out = []
     for p in range(1, pages + 1):
-        q = urllib.parse.urlencode({key_param: key, "dataType": "json", "pageNo": p, "numOfRows": per})
+        params = {key_param: key, "dataType": "json", "pageNo": p, "numOfRows": per}
+        # 명세와 다르면 EXTRA_PARAMS="resultType=json&numOfRows=50" 처럼 덮어쓰기
+        params.update(urllib.parse.parse_qsl(os.environ.get("EXTRA_PARAMS", "")))
+        q = urllib.parse.urlencode(params)
         with urllib.request.urlopen(f"{url}?{q}", timeout=30) as r:
             items = find_items(json.load(r))
         out += items
@@ -63,7 +66,13 @@ def main():
     key, url = os.environ.get("API_KEY"), os.environ.get("API_URL")
     if not key or not url:
         sys.exit("API_KEY와 API_URL 환경변수를 설정하세요 (README 참고).")
-    items = [normalize(i) for i in fetch(url, key, os.environ.get("KEY_PARAM", "serviceKey"))]
+    got = fetch(url, key, os.environ.get("KEY_PARAM", "serviceKey"))
+    if not got:
+        sys.exit("응답에서 공고 목록을 찾지 못했습니다. API_URL·인증키·응답 형식을 확인하세요.")
+    print("첫 공고의 응답 필드:", list(got[0].keys()))  # FIELDS 후보 확인용 (값은 출력 안 함)
+    items = [normalize(i) for i in got]
+    if not items[0]["raw"]["title"]:
+        print("경고: 공고명을 못 읽었습니다. 위 필드명을 보고 FIELDS를 고치세요.")
     seen, uniq = set(), []
     for it in items:
         k = it["raw"]["id"] or it["raw"]["url"] or it["raw"]["title"]
