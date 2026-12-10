@@ -39,17 +39,26 @@ def parse_end(period):
     ds = re.findall(r"(\d{4})[-.]?(\d{2})[-.]?(\d{2})", period)
     return "-".join(ds[-1]) if ds else ""
 
-def region(text):
-    if "구미" in text: return "구미"
-    if re.search(r"경북|경상북도", text): return "경북"
+SIDO = ["서울","부산","대구","인천","광주","대전","울산","세종","경기","강원","충북","충남","전북","전남","경남","제주","충청","전라","경상남도","강원특별자치도","제주특별자치도","전북특별자치도"]
+
+def region(title, agency, target):
+    """구미 > 경북 > 전국 > 타지역(다른 시도 공고). 수행기관명은 판단에 쓰지 않는다."""
+    blob = " ".join([title, agency, target])
+    if "구미" in blob: return "구미"
+    m = re.match(r"\s*\[([^\]]+)\]", title)
+    tag = m.group(1) if m else ""
+    if re.search(r"경북|경상북도", tag) or re.search(r"경북|경상북도", agency): return "경북"
+    if tag and any(tag.startswith(x) for x in SIDO): return "타지역"
+    if any(agency.startswith(x) for x in SIDO) and "경북" not in agency: return "타지역"
+    if re.search(r"경북|경상북도", title + " " + target): return "경북"
     return "전국"
 
 def normalize(item):
     raw = {k: pick(item, v) for k, v in FIELDS.items()}
-    blob = " ".join([raw["title"], raw["agency"], raw["runner"], raw["target"]])
-    return {"raw": raw, "region": region(blob), "end": parse_end(raw["period"])}
+    return {"raw": raw, "region": region(raw["title"], raw["agency"], raw["target"]),
+            "end": parse_end(raw["period"])}
 
-def fetch(url, key, key_param, pages=3, per=100):
+def fetch(url, key, key_param, pages=10, per=100):
     out = []
     for p in range(1, pages + 1):
         params = {key_param: key, "dataType": "json", "pageNo": p, "numOfRows": per}

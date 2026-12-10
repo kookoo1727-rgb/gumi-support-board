@@ -24,7 +24,7 @@ a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(-
 <div id="sample" class="sample" hidden>지금 보이는 건 예시 데이터입니다. 수집기를 실행하면 실제 공고로 바뀝니다.</div>
 <div class="bar" role="search">
 <input id="q" type="search" placeholder="사업명·기관·대상 검색" aria-label="검색">
-<select id="r" aria-label="지역"><option value="">전체 지역</option><option>구미</option><option>경북</option><option>전국</option></select>
+<select id="r" aria-label="지역"><option value="">구미·경북·전국</option><option>구미</option><option>경북</option><option>전국</option><option>타지역</option></select>
 <select id="s" aria-label="상태"><option value="open">접수 중</option><option value="all">마감 포함</option></select></div>
 <div id="list" aria-live="polite"></div>
 <p class="note" id="note"></p></main>
@@ -36,10 +36,10 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 function render(){
  const q=$("q").value.trim().toLowerCase(),r=$("r").value,all=$("s").value==="all";
  const rows=D.items.map(i=>({...i,d:dd(i.end)})).filter(i=>(all||i.d===null||i.d>=0)
-  &&(!r||i.region===r)&&(!q||Object.values(i.raw).join(" ").toLowerCase().includes(q)))
+  &&(r?i.region===r:i.region!=="타지역")&&(!q||Object.values(i.raw).join(" ").toLowerCase().includes(q)))
   .sort((a,b)=>(a.d===null)-(b.d===null)||(a.d<0)-(b.d<0)||a.d-b.d);
  $("list").innerHTML=rows.length?rows.map(i=>{const x=i.raw,c=i.d!==null&&i.d<0?"done":i.d!==null&&i.d<=7?"soon":"";
-  const lab=i.d===null?"기간 확인":i.d<0?"마감":i.d===0?"오늘 마감":"D-"+i.d;
+  const lab=i.d===null?"상시·기간 확인":i.d<0?"마감":i.d===0?"오늘 마감":"D-"+i.d;
   return `<a class="item ${c}" href="${esc(x.url||"#")}" target="_blank" rel="noopener"><div class="top"><span>${esc(i.region)} · ${esc(x.agency||x.runner)}</span><span class="d">${lab}</span></div><div class="t">${esc(x.title)}</div><div class="m">${esc(x.period)}${x.target?" · 대상 "+esc(x.target):""}</div></a>`}).join(""):"<p>조건에 맞는 공고가 없습니다. 검색어나 지역을 바꿔 보세요.</p>";
 }
 fetch("data.json").then(r=>r.json()).then(d=>{D=d;$("sample").hidden=!d.sample;
