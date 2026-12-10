@@ -83,6 +83,45 @@ def fetch(url, key, key_param, pages=10, per=100):
         if len(items) < per: break
     return out
 
+def item_key(it):
+    r = it["raw"]
+    return r["id"] or r["url"] or r["title"]
+
+def load_old():
+    try:
+        d = json.load(open("data.json", encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return None if d.get("sample") else d  # 예시 데이터면 알림 대상 없음
+
+def write_digest(old, items, today):
+    """이전 수집에 없던 구미·경북 공고를 new_items.md로 남긴다(알림 메일 본문)."""
+    if os.path.exists("new_items.md"):
+        os.remove("new_items.md")
+    if old is None:
+        return 0
+    seen = {item_key(i) for i in old["items"]}
+    fresh = [i for i in items if item_key(i) not in seen]
+    local = [i for i in fresh if i["region"] in ("구미", "경북")]
+    test = os.environ.get("FORCE_NOTIFY") == "1"  # 시험 발송: 새 공고가 없어도 최근 3건으로 메일 작성
+    if test and not local:
+        local = [i for i in items if i["region"] in ("구미", "경북")][:3]
+    if not local:
+        return 0
+    n_nat = sum(1 for i in fresh if i["region"] == "전국")
+    head = "(시험 발송) 구미·경북 공고 샘플" if test and not fresh else "새로 올라온 구미·경북 공고"
+    lines = [f"@kookoo1727-rgb {head} {len(local)}건 ({today})", ""]
+    for i in local[:30]:
+        r = i["raw"]
+        lines.append(f"- **[{i['region']}] {r['title']}** — {r['agency'] or r['runner']}, {r['period']}\n  {r['url']}")
+    if len(local) > 30:
+        lines.append(f"- … 외 {len(local) - 30}건")
+    if n_nat:
+        lines += ["", f"전국 단위 새 공고도 {n_nat}건 있습니다. 공고판에서 확인하세요."]
+    lines += ["", "출처: 중소벤처기업부 기업마당(공공데이터포털). 신청 전 공고 원문을 확인하세요."]
+    open("new_items.md", "w", encoding="utf-8").write("\n".join(lines))
+    return len(local)
+
 def main():
     key, url = os.environ.get("API_KEY"), os.environ.get("API_URL")
     if not key or not url:
@@ -96,9 +135,12 @@ def main():
         print("경고: 공고명을 못 읽었습니다. 위 필드명을 보고 FIELDS를 고치세요.")
     seen, uniq = set(), []
     for it in items:
-        k = it["raw"]["id"] or it["raw"]["url"] or it["raw"]["title"]
+        k = item_key(it)
         if k and k not in seen:
             seen.add(k); uniq.append(it)
+    now = datetime.now(KST)
+    n_new = write_digest(load_old(), uniq, now.strftime("%Y-%m-%d"))
+    print(f"새 구미·경북 공고 {n_new}건")
     json.dump({"fetched_at": datetime.now(KST).isoformat(timespec="minutes"),
                "source": "중소벤처기업부 기업마당 · 공공데이터포털", "items": uniq},
               open("data.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
