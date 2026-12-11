@@ -41,6 +41,28 @@ def parse_end(period):
 
 SIDO = ["서울","부산","대구","인천","광주","대전","울산","세종","경기","강원","충북","충남","전북","전남","경남","제주","충청","전라","경상남도","강원특별자치도","제주특별자치도","전북특별자치도"]
 
+# 지원대상(기업 규모) 구분 — 원문 target은 그대로 두고, 화면 필터용 묶음을 파생값으로 만든다
+SIZE_GROUPS = ("소상공인", "중소기업", "창업벤처", "기타")  # 화면 필터 순서와 같게(변경 시 index.html도 함께)
+
+def size_groups(target, title):
+    """원문 지원대상(target) -> 필터용 구분 목록.
+    기업마당은 공고마다 지원대상을 한 값으로 주므로(예: 중소기업), 제목에 '소상공인'이
+    함께 적힌 공고는 소상공인도 해당으로 본다(예: '중소기업ㆍ소상공인 포장재 지원사업').
+    target이 '중소기업,소상공인'처럼 여러 값이어도 모두 살린다."""
+    t = (target or "").replace(" ", "")
+    groups = []
+    if "소상공인" in t or "소공인" in t:  # 소공인(10인 미만 제조업)도 소상공인 범위
+        groups.append("소상공인")
+    if "중소기업" in t or "제조업" in t:
+        groups.append("중소기업")
+    if "창업" in t or "벤처" in t:
+        groups.append("창업벤처")
+    if t and not groups:
+        groups.append("기타")  # 사회적기업·마을기업·장애인기업·여성기업 등
+    if "소상공인" in (title or "").replace(" ", "") and "소상공인" not in groups:
+        groups.append("소상공인")
+    return groups or ["기타"]  # 지원대상 값이 없는 경우
+
 def region(title, agency, target):
     """구미 > 경북 > 전국 > 타지역(다른 시도 공고). 수행기관명은 판단에 쓰지 않는다."""
     blob = " ".join([title, agency, target])
@@ -56,7 +78,8 @@ def region(title, agency, target):
 def normalize(item):
     raw = {k: pick(item, v) for k, v in FIELDS.items()}
     return {"raw": raw, "region": region(raw["title"], raw["agency"], raw["target"]),
-            "end": parse_end(raw["period"])}
+            "end": parse_end(raw["period"]),
+            "size": size_groups(raw["target"], raw["title"])}
 
 def fetch(url, key, key_param, pages=10, per=100):
     out = []
@@ -113,7 +136,9 @@ def write_digest(old, items, today):
     lines = [f"@kookoo1727-rgb {head} {len(local)}건 ({today})", ""]
     for i in local[:30]:
         r = i["raw"]
-        lines.append(f"- **[{i['region']}] {r['title']}** — {r['agency'] or r['runner']}, {r['period']}\n  {r['url']}")
+        who = "·".join(i.get("size") or [])
+        lines.append(f"- **[{i['region']}] {r['title']}** — {r['agency'] or r['runner']}, {r['period']}"
+                     + (f" · 대상 {who}" if who else "") + f"\n  {r['url']}")
     if len(local) > 30:
         lines.append(f"- … 외 {len(local) - 30}건")
     if n_nat:
