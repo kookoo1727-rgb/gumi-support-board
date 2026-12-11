@@ -1,5 +1,12 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f6b6b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="구미지원사업">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <title>구미 지원사업 공고판</title>
 <style>
 :root{--bg:#f2f5f4;--ink:#14262b;--mute:#5a6b6f;--line:#cfdad8;--teal:#0f6b6b;--warn:#a8650b;--card:#fff}
@@ -71,4 +78,5 @@ fetch("data.json").then(r=>r.json()).then(d=>{D=d;$("sample").hidden=!d.sample;
  render()})
  .catch(()=>{$("list").innerHTML="<p>공고 데이터를 불러오지 못했습니다. 잠시 후 다시 열어 주세요.</p>"});
 ["q","r","g","s"].forEach(i=>$(i).addEventListener("input",render));
+if("serviceWorker"in navigator){navigator.serviceWorker.register("./sw.js").catch(()=>{});}
 </script></body></html>
